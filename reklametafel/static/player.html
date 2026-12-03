@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reklametafel</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000; overflow: hidden; cursor: none;
+    font-family: system-ui, sans-serif; color: #fff;
+  }
+  .slide {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; opacity: 0; transition: opacity 0.8s ease;
+  }
+  .slide.visible { opacity: 1; }
+  #empty {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    text-align: center; font-size: 3vw; gap: 1.5vw;
+  }
+  #empty.visible { display: flex; }
+  #empty .hint { font-size: 1.8vw; opacity: 0.7; }
+  #ipbadge {
+    position: absolute; right: 2vw; bottom: 2vw; padding: 1vw 1.6vw;
+    background: rgba(0, 0, 0, 0.75); border-radius: 0.8vw;
+    font-size: 1.6vw; opacity: 0; transition: opacity 0.8s ease;
+  }
+  #ipbadge.visible { opacity: 1; }
+</style>
+</head>
+<body>
+<img class="slide" id="slideA" alt="">
+<img class="slide" id="slideB" alt="">
+<div id="empty">
+  <div>Noch keine Inhalte</div>
+  <div class="hint">Steuerung im Browser öffnen: <span class="url">…</span></div>
+</div>
+<div id="ipbadge">Steuerung: <span class="url">…</span></div>
+<script src="/static/player.js"></script>
+</body>
+</html>

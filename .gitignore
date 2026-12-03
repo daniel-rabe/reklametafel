@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Lokale Daten der Tafel: Inhalte, Playlist, Passwort und Einstellungen
+# gehören nur auf den Pi, niemals ins Repo.
+data/
+media/
+playlist.json
+settings.json
+*.env
+.env
+secrets/
+auth.json
