@@ -36,7 +36,7 @@ def test_password_required_from_lan(setup):
     r = c.get("/", environ_base=LAN)
     assert r.status_code == 302 and r.location.endswith("/login")
     assert c.get("/api/items", environ_base=LAN).status_code == 401
-    assert c.get("/api/playlist", environ_base=LAN).status_code == 401
+    assert c.get("/api/playlist", environ_base=LAN).status_code == 200  # /tafel braucht sie
     assert c.get("/login", environ_base=LAN).status_code == 200
 
     # Player auf dem Pi selbst (localhost) braucht keine Anmeldung.
@@ -95,3 +95,26 @@ def test_cli_password(tmp_path, monkeypatch):
 
     assert cli_main(["passwort", "--entfernen"]) == 0
     assert not Auth(tmp_path).enabled()
+
+
+def test_tafel_view_public_but_control_protected(setup, tmp_path):
+    from PIL import Image
+    app, auth = setup
+    store = app.config["STORAGE"]
+    img = tmp_path / "a.png"
+    Image.new("RGB", (10, 10), "red").save(img)
+    item = store.add_file(img, "a.png", 7)
+    auth.set_password("geheim123")
+    c = app.test_client()
+    r = c.get("/tafel", environ_base=LAN)
+    assert r.status_code == 200 and b"player.js" in r.data
+    assert c.get("/static/player.js", environ_base=LAN).status_code == 200
+    play = c.get("/api/playlist", environ_base=LAN).get_json()
+    assert play["items"][0]["duration"] == 7
+    assert c.get(play["items"][0]["url"], environ_base=LAN).status_code == 200
+    # Alles zum Ändern bleibt geschützt.
+    assert c.get("/api/items", environ_base=LAN).status_code == 401
+    assert c.patch(f"/api/items/{item['id']}", json={"duration": 1}, environ_base=LAN).status_code == 401
+    assert c.delete(f"/api/items/{item['id']}", environ_base=LAN).status_code == 401
+    assert c.post("/api/screen/manual", json={"state": "off"}, environ_base=LAN).status_code == 401
+    assert c.get("/", environ_base=LAN).status_code == 302

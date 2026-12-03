@@ -35,8 +35,11 @@ def create_app(storage: Storage | None = None) -> Flask:
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),
     )
 
-    # Ohne Anmeldung erreichbar: Anmeldeseite und ihre Dateien.
-    public = {"/login"}
+    # Ohne Anmeldung erreichbar: Anmeldeseite und die reine Anzeige unter
+    # /tafel (zeigt nur, was ohnehin öffentlich auf der Tafel läuft; ändern
+    # lässt sich darüber nichts).
+    public = {"/login", "/tafel", "/static/player.js", "/api/playlist"}
+    public_prefixes = ("/media/",)
     # Der Player läuft auf dem Pi selbst und fragt über localhost an.
     loopback = {"127.0.0.1", "::1"}
 
@@ -45,7 +48,7 @@ def create_app(storage: Storage | None = None) -> Flask:
 
     @app.before_request
     def require_login():
-        if not auth.enabled() or request.path in public:
+        if not auth.enabled() or request.path in public or request.path.startswith(public_prefixes):
             return None
         if request.remote_addr in loopback or logged_in():
             return None
@@ -93,6 +96,7 @@ def create_app(storage: Storage | None = None) -> Flask:
     def control():
         return send_from_directory(app.static_folder, "control.html")
 
+    @app.get("/tafel")
     @app.get("/player")
     def player():
         return send_from_directory(app.static_folder, "player.html")

@@ -28,6 +28,12 @@
     font-size: 1.6vw; opacity: 0; transition: opacity 0.8s ease;
   }
   #ipbadge.visible { opacity: 1; }
+  #fshint {
+    position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%);
+    padding: 10px 18px; border-radius: 10px; background: rgba(0, 0, 0, 0.7);
+    font-size: 16px; z-index: 20; transition: opacity 1s ease;
+  }
+  #fshint.fade { opacity: 0; }
   #blackout {
     position: absolute; inset: 0; background: #000; z-index: 10;
     opacity: 0; pointer-events: none; transition: opacity 1s ease;
@@ -43,6 +49,7 @@
   <div class="hint">Steuerung im Browser öffnen: <span class="url">…</span></div>
 </div>
 <div id="blackout"></div>
+<div id="fshint" hidden>Klicken oder Taste F für Vollbild</div>
 <div id="ipbadge">Steuerung: <span class="url">…</span></div>
 <script src="/static/player.js"></script>
 </body>

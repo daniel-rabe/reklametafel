@@ -38,6 +38,18 @@ Zeitplan und Passwort bleiben erhalten.
 Danach ist die Steuerung unter `http://<IP-des-Pi>` erreichbar. Die Adresse
 steht nach dem Start 30 Sekunden lang unten rechts auf der Tafel.
 
+## Tafel in anderen Browsern: `/tafel`
+
+Unter `http://<IP-des-Pi>/tafel` läuft dieselbe Anzeige in jedem Browser im
+lokalen Netz, z. B. auf einem zweiten Bildschirm, Smart-TV oder Tablet. Die
+Elemente wechseln nach der eingestellten Dauer, Änderungen erscheinen
+automatisch. Klick oder Taste **F** schaltet Vollbild an und aus.
+
+- Keine IP-Einblendung und kein Bildschirm-Zeitplan (der gilt nur für den
+  Bildschirm am Pi).
+- Auch mit Passwort ohne Anmeldung erreichbar, weil die Seite nur zeigt, was
+  ohnehin auf der Tafel läuft. Ändern lässt sich darüber nichts.
+
 ## Passwort
 
 - Bei der Installation optional festlegen. Ist eins gesetzt, verlangt die

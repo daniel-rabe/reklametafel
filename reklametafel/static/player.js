@@ -1,5 +1,7 @@
 // Player der Reklametafel: zeigt die Elemente der Playlist nacheinander.
-// Läuft im Vollbild-Browser auf dem Pi.
+// /player läuft im Vollbild-Browser auf dem Pi. /tafel ist dieselbe Anzeige
+// für beliebige andere Browser im Netz: ohne IP-Einblendung, ohne
+// Bildschirm-Zeitplan, Vollbild per Klick oder Taste F.
 (function () {
   "use strict";
 
@@ -10,6 +12,7 @@
   const empty = document.getElementById("empty");
   const badge = document.getElementById("ipbadge");
   const blackout = document.getElementById("blackout");
+  const REMOTE = location.pathname.replace(/\/+$/, "") === "/tafel";
 
   let items = [];
   let version = -1;
@@ -80,7 +83,7 @@
       const data = await fetchJson("/api/playlist");
       // Bildschirm laut Zeitplan aus: Schwarz zeigen (auch als Rückfallebene,
       // falls Monitor/TV sich nicht abschalten lässt).
-      blackout.classList.toggle("visible", data.screen === "off");
+      blackout.classList.toggle("visible", !REMOTE && data.screen === "off");
       if (data.version !== version) {
         const wasEmpty = items.length === 0;
         const currentStillThere = data.items.some((i) => i.id === currentId);
@@ -97,11 +100,45 @@
     }
   }
 
-  showInfo();
-  badge.classList.add("visible");
-  setTimeout(() => badge.classList.remove("visible"), IP_BADGE_MS);
+  if (REMOTE) {
+    document.getElementById("empty").querySelector(".hint").hidden = true;
+    setupRemote();
+  } else {
+    showInfo();
+    badge.classList.add("visible");
+    setTimeout(() => badge.classList.remove("visible"), IP_BADGE_MS);
+    setInterval(showInfo, 60000);
+  }
 
   poll();
   setInterval(poll, POLL_MS);
-  setInterval(showInfo, 60000);
+
+  // ---------- /tafel in anderen Browsern ----------
+
+  function setupRemote() {
+    document.title = "Reklametafel";
+    const hint = document.getElementById("fshint");
+    hint.hidden = false;
+    setTimeout(() => hint.classList.add("fade"), 4000);
+
+    const toggleFullscreen = () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    };
+    document.addEventListener("click", toggleFullscreen);
+    document.addEventListener("keydown", (e) => { if (e.key === "f" || e.key === "F") toggleFullscreen(); });
+
+    // Mauszeiger nur kurz nach Bewegung zeigen.
+    let cursorTimer;
+    document.addEventListener("mousemove", () => {
+      document.body.style.cursor = "pointer";
+      clearTimeout(cursorTimer);
+      cursorTimer = setTimeout(() => (document.body.style.cursor = "none"), 2000);
+    });
+
+    // Bildschirm nicht sperren, solange die Seite offen ist (wo unterstützt).
+    const keepAwake = () => navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {});
+    keepAwake();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
+  }
 })();
