@@ -23,7 +23,7 @@ angemeldet, Monitor oder Fernseher per HDMI angeschlossen.
 
 ```sh
 sudo apt install -y git
-git clone https://github.com/<konto>/reklametafel.git
+git clone https://github.com/daniel-rabe/reklametafel.git
 cd reklametafel
 sudo ./install.sh
 sudo reboot

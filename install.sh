@@ -2,7 +2,7 @@
 # Installiert die Reklametafel auf einem Raspberry Pi
 # (Raspberry Pi OS mit Desktop, Bookworm oder neuer).
 #
-#   git clone https://github.com/<konto>/reklametafel.git
+#   git clone https://github.com/daniel-rabe/reklametafel.git
 #   cd reklametafel
 #   sudo ./install.sh
 #
