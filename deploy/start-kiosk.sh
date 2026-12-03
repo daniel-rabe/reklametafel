@@ -11,6 +11,10 @@ while [ $i -lt 60 ]; do
   sleep 1
 done
 
+# Bildschirm-Agent (schaltet Monitor/TV nach Zeitplan) im Hintergrund starten.
+APP_DIR=${REKLAMETAFEL_DIR:-/opt/reklametafel}
+( cd "$APP_DIR" && exec "$APP_DIR/.venv/bin/python" -m reklametafel.screen_agent ) &
+
 BROWSER=$(command -v chromium || command -v chromium-browser)
 
 exec "$BROWSER" \

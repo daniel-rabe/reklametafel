@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reklametafel Steuerung</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #1d2026; --muted: #6b7280;
+    --line: #e3e5e9; --accent: #2563eb; --accent-text: #fff;
+    --danger: #c0262d; --ok: #15803d; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14161a; --card: #1e2127; --text: #e8eaed; --muted: #9aa1ab;
+      --line: #2e323a; --accent: #3b82f6; --danger: #f05252; --ok: #22c55e; --warn: #f59e0b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header { padding: 16px; max-width: 860px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 22px; }
+  main { max-width: 860px; margin: 0 auto; padding: 0 16px 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  button, .btn {
+    font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text);
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 40px;
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  input[type=number], input[type=time] {
+    font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bg); color: var(--text);
+  }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  #drop {
+    display: block;
+    border: 2px dashed var(--line); border-radius: 12px; padding: 24px 16px; text-align: center;
+    cursor: pointer; transition: border-color .2s, background .2s;
+  }
+  #drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .upload-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+
+  #items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .item {
+    display: grid; grid-template-columns: auto 72px 1fr auto; gap: 12px; align-items: center;
+    padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  }
+  .item.paused { opacity: 0.55; }
+  .item.dragging { opacity: 0.4; }
+  .handle { cursor: grab; color: var(--muted); font-size: 20px; padding: 0 4px; user-select: none; touch-action: none; }
+  .thumb { width: 72px; height: 48px; object-fit: contain; background: #000; border-radius: 6px; }
+  .info { min-width: 0; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+  .meta input { width: 84px; }
+  #newDuration { width: 90px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .actions button { min-height: 36px; padding: 6px 10px; }
+  .tag { font-size: 12px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+
+  .screen-now { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--muted); }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; table-layout: fixed; }
+  th:first-child { width: 22%; } th:last-child { width: 52px; }
+  td, th { padding: 6px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; font-size: 14px; color: var(--muted); }
+  .switch { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+  .switch input { width: 20px; height: 20px; }
+  .day-short { display: none; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100% - 32px);
+    background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+    opacity: 0; pointer-events: none; transition: opacity .3s; white-space: pre-line;
+  }
+  #toast.show { opacity: 1; }
+  #toast.err { background: var(--danger); color: #fff; }
+
+  @media (max-width: 560px) {
+    .item { grid-template-columns: auto 56px 1fr; }
+    .thumb { width: 56px; height: 40px; }
+    .actions { grid-column: 1 / -1; justify-content: flex-start; }
+    td, th { font-size: 14px; }
+    input[type=time] { width: 100%; min-width: 0; padding: 6px 4px; }
+    input[type=time]::-webkit-calendar-picker-indicator { display: none; }
+    th:first-child { width: 15%; } th:last-child { width: 44px; }
+    .day-long { display: none; }
+    .day-short { display: inline; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reklametafel</h1>
+  <div class="muted">Inhalte und Bildschirmzeiten verwalten</div>
+</header>
+<main>
+  <section>
+    <h2>Inhalte hinzufügen</h2>
+    <label id="drop">
+      <input type="file" id="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple hidden>
+      <div><strong>Dateien auswählen</strong> oder hierher ziehen</div>
+      <div class="muted">Bilder (JPG, PNG, GIF, WebP) oder einseitige PDFs</div>
+    </label>
+    <div class="upload-row">
+      <label>Anzeigedauer <input type="number" id="newDuration" min="1" value="10"> Sekunden</label>
+      <span id="uploadState" class="muted"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Playlist</h2>
+    <p class="muted" id="emptyHint" hidden>Noch keine Inhalte. Füge oben Bilder oder PDFs hinzu.</p>
+    <ul id="items"></ul>
+    <p class="muted" id="totalTime"></p>
+  </section>
+
+  <section>
+    <h2>Bildschirm</h2>
+    <div class="screen-now">
+      <div>
+        <div><span class="dot" id="screenDot"></span><strong id="screenText">…</strong></div>
+        <div class="muted" id="screenSub"></div>
+      </div>
+      <button id="screenToggle" class="primary">…</button>
+    </div>
+    <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+    <label class="switch"><input type="checkbox" id="schedEnabled"> Zeitplan verwenden</label>
+    <div class="muted">Außerhalb der Zeiten ist der Bildschirm aus. Liegt „Aus“ vor „An“, läuft die Zeit über Mitternacht.</div>
+    <table>
+      <thead><tr><th>Tag</th><th>An</th><th>Aus</th><th>Aktiv</th></tr></thead>
+      <tbody id="schedRows"></tbody>
+    </table>
+    <div class="upload-row">
+      <button id="schedSave" class="primary">Zeitplan speichern</button>
+      <button id="schedCopy">Montag für alle Tage übernehmen</button>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+  const $ = (id) => document.getElementById(id);
+  let items = [];
+  let version = -1;
+  let editing = false;
+
+  // ---------- Hilfsfunktionen ----------
+
+  let toastTimer;
+  function toast(msg, isError) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.toggle("err", !!isError);
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), isError ? 6000 : 2500);
+  }
+
+  async function api(method, url, body) {
+    const opts = { method, headers: {} };
+    if (body instanceof FormData) opts.body = body;
+    else if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    const res = await fetch(url, opts);
+    if (res.status === 401) { location.href = "/login"; throw new Error("Anmeldung nötig"); }
+    let data = null;
+    if (res.status !== 204) { try { data = await res.json(); } catch (e) { /* leer */ } }
+    if (!res.ok && !(data && data.errors)) throw new Error((data && data.error) || `Fehler ${res.status}`);
+    return data;
+  }
+
+  function fmtDuration(s) {
+    if (s < 60) return `${s} s`;
+    const m = Math.floor(s / 60), r = s % 60;
+    return r ? `${m} min ${r} s` : `${m} min`;
+  }
+
+  // ---------- Upload ----------
+
+  async function upload(fileList) {
+    if (!fileList.length) return;
+    const fd = new FormData();
+    for (const f of fileList) fd.append("files", f);
+    fd.append("duration", $("newDuration").value || 10);
+    $("uploadState").textContent = `Lade ${fileList.length} Datei(en) hoch …`;
+    try {
+      const res = await api("POST", "/api/items", fd);
+      if (res.added.length) toast(`${res.added.length} hinzugefügt`);
+      if (res.errors.length) toast(res.errors.join("\n"), true);
+      await loadItems(true);
+    } catch (e) {
+      toast(e.message, true);
+    } finally {
+      $("uploadState").textContent = "";
+      $("file").value = "";
+    }
+  }
+
+  $("file").addEventListener("change", (e) => upload(e.target.files));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault(); drop.classList.add("over");
+  }));
+  ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("over")));
+  drop.addEventListener("drop", (e) => {
+    if (!e.dataTransfer.files.length) return;
+    e.preventDefault(); upload(e.dataTransfer.files);
+  });
+
+  // ---------- Playlist ----------
+
+  function render() {
+    const ul = $("items");
+    ul.innerHTML = "";
+    $("emptyHint").hidden = items.length > 0;
+    items.forEach((item, idx) => {
+      const li = document.createElement("li");
+      li.className = "item" + (item.enabled ? "" : " paused");
+      li.dataset.id = item.id;
+      li.innerHTML = `
+        <span class="handle" title="Ziehen zum Verschieben">⋮⋮</span>
+        <img class="thumb" alt="" loading="lazy">
+        <div class="info">
+          <div class="name"></div>
+          <div class="meta">
+            <label><input type="number" min="1" class="dur"> s</label>
+            <span class="tag"></span>
+            ${item.enabled ? "" : '<span class="tag">pausiert</span>'}
+          </div>
+        </div>
+        <div class="actions">
+          <button class="up" title="Nach oben" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button class="down" title="Nach unten" ${idx === items.length - 1 ? "disabled" : ""}>↓</button>
+          <button class="toggle">${item.enabled ? "Pausieren" : "Aktivieren"}</button>
+          <button class="del danger">Löschen</button>
+        </div>`;
+      li.querySelector(".thumb").src = item.url;
+      li.querySelector(".name").textContent = item.name;
+      li.querySelector(".name").title = item.name;
+      li.querySelector(".tag").textContent = item.kind === "pdf" ? "PDF" : "Bild";
+      const dur = li.querySelector(".dur");
+      dur.value = item.duration;
+      dur.addEventListener("focus", () => (editing = true));
+      dur.addEventListener("blur", () => (editing = false));
+      dur.addEventListener("change", () => patch(item.id, { duration: Number(dur.value) }));
+      li.querySelector(".toggle").onclick = () => patch(item.id, { enabled: !item.enabled });
+      li.querySelector(".del").onclick = () => remove(item);
+      li.querySelector(".up").onclick = () => move(idx, idx - 1);
+      li.querySelector(".down").onclick = () => move(idx, idx + 1);
+      setupDrag(li, li.querySelector(".handle"));
+      ul.appendChild(li);
+    });
+    const total = items.filter((i) => i.enabled).reduce((s, i) => s + i.duration, 0);
+    $("totalTime").textContent = items.length ? `Ein Durchlauf dauert ${fmtDuration(total)}.` : "";
+  }
+
+  async function loadItems(force) {
+    try {
+      const data = await api("GET", "/api/items");
+      if (force || (data.version !== version && !editing && !dragState)) {
+        version = data.version;
+        items = data.items;
+        render();
+      }
+    } catch (e) { /* nächster Versuch beim nächsten Poll */ }
+  }
+
+  async function patch(id, changes) {
+    try {
+      await api("PATCH", `/api/items/${id}`, changes);
+      await loadItems(true);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function remove(item) {
+    if (!confirm(`„${item.name}“ wirklich löschen?`)) return;
+    try {
+      await api("DELETE", `/api/items/${item.id}`);
+      toast("Gelöscht");
+      await loadItems(true);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function saveOrder(ids) {
+    try {
+      await api("PUT", "/api/order", { ids });
+    } catch (e) { toast(e.message, true); }
+    await loadItems(true);
+  }
+
+  function move(from, to) {
+    if (to < 0 || to >= items.length) return;
+    const ids = items.map((i) => i.id);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    saveOrder(ids);
+  }
+
+  // Ziehen per Maus und Finger (Pointer Events) am Griff.
+  let dragState = null;
+  function setupDrag(li, handle) {
+    handle.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      dragState = { li };
+      li.classList.add("dragging");
+    });
+    handle.addEventListener("pointermove", (e) => {
+      if (!dragState) return;
+      const ul = $("items");
+      const over = document.elementFromPoint(e.clientX, e.clientY);
+      const target = over && over.closest(".item");
+      if (!target || target === dragState.li) return;
+      const rect = target.getBoundingClientRect();
+      const after = e.clientY > rect.top + rect.height / 2;
+      ul.insertBefore(dragState.li, after ? target.nextSibling : target);
+    });
+    const end = () => {
+      if (!dragState) return;
+      dragState.li.classList.remove("dragging");
+      dragState = null;
+      const ids = [...$("items").children].map((el) => el.dataset.id);
+      if (ids.join() !== items.map((i) => i.id).join()) saveOrder(ids);
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
+  // ---------- Bildschirm ----------
+
+  let screen = null;
+  let schedDirty = false;
+
+  function renderSchedule(sched) {
+    $("schedEnabled").checked = sched.enabled;
+    const tbody = $("schedRows");
+    tbody.innerHTML = "";
+    sched.days.forEach((d, n) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><span class="day-long">${DAYS[n]}</span><span class="day-short">${DAYS[n].slice(0, 2)}</span></td>
+        <td><input type="time" class="on"></td>
+        <td><input type="time" class="off"></td>
+        <td><input type="checkbox" class="active" title="An diesem Tag einschalten"></td>`;
+      tr.querySelector(".on").value = d.on;
+      tr.querySelector(".off").value = d.off;
+      tr.querySelector(".active").checked = d.active;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function readSchedule() {
+    const days = [...$("schedRows").children].map((tr) => ({
+      on: tr.querySelector(".on").value,
+      off: tr.querySelector(".off").value,
+      active: tr.querySelector(".active").checked,
+    }));
+    return { enabled: $("schedEnabled").checked, days };
+  }
+
+  function renderScreen() {
+    const on = screen.state === "on";
+    $("screenDot").className = "dot " + (on ? "on" : "off");
+    $("screenText").textContent = on ? "Bildschirm ist an" : "Bildschirm ist aus";
+    let sub = "";
+    if (screen.manual) {
+      sub = screen.schedule.enabled ? "Manuell geschaltet, bis zum nächsten Wechsel laut Zeitplan" : "Manuell geschaltet";
+    } else if (screen.schedule.enabled) {
+      sub = "Nach Zeitplan";
+    }
+    if (screen.next_change) {
+      const d = new Date(screen.next_change);
+      const when = d.toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+      sub += `${sub ? ". " : ""}Nächster Wechsel: ${when} Uhr`;
+    }
+    $("screenSub").textContent = sub;
+    $("screenToggle").textContent = on ? "Bildschirm jetzt aus" : "Bildschirm jetzt an";
+    if (!schedDirty) renderSchedule(screen.schedule);
+  }
+
+  async function loadScreen() {
+    try { screen = await api("GET", "/api/screen"); renderScreen(); } catch (e) { /* später erneut */ }
+  }
+
+  $("screenToggle").onclick = async () => {
+    try {
+      screen = await api("POST", "/api/screen/manual", { state: screen.state === "on" ? "off" : "on" });
+      renderScreen();
+    } catch (e) { toast(e.message, true); }
+  };
+
+  $("schedRows").addEventListener("input", () => (schedDirty = true));
+  $("schedEnabled").addEventListener("change", () => (schedDirty = true));
+
+  $("schedCopy").onclick = () => {
+    const rows = [...$("schedRows").children];
+    const first = rows[0];
+    rows.slice(1).forEach((tr) => {
+      ["on", "off"].forEach((c) => (tr.querySelector("." + c).value = first.querySelector("." + c).value));
+      tr.querySelector(".active").checked = first.querySelector(".active").checked;
+    });
+    schedDirty = true;
+  };
+
+  $("schedSave").onclick = async () => {
+    try {
+      screen = await api("PUT", "/api/screen/schedule", readSchedule());
+      schedDirty = false;
+      renderScreen();
+      toast("Zeitplan gespeichert");
+    } catch (e) { toast(e.message, true); }
+  };
+
+  // ---------- Start ----------
+
+  loadItems(true);
+  loadScreen();
+  setInterval(loadItems, 5000);
+  setInterval(loadScreen, 15000);
+})();
+</script>
+</body>
+</html>

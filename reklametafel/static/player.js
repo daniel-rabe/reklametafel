@@ -9,6 +9,7 @@
   const layers = [document.getElementById("slideA"), document.getElementById("slideB")];
   const empty = document.getElementById("empty");
   const badge = document.getElementById("ipbadge");
+  const blackout = document.getElementById("blackout");
 
   let items = [];
   let version = -1;
@@ -77,6 +78,9 @@
   async function poll() {
     try {
       const data = await fetchJson("/api/playlist");
+      // Bildschirm laut Zeitplan aus: Schwarz zeigen (auch als Rückfallebene,
+      // falls Monitor/TV sich nicht abschalten lässt).
+      blackout.classList.toggle("visible", data.screen === "off");
       if (data.version !== version) {
         const wasEmpty = items.length === 0;
         const currentStillThere = data.items.some((i) => i.id === currentId);

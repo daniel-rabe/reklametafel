@@ -101,6 +101,45 @@ class Storage:
             self._save(data)
         return item
 
+    def update_item(self, item_id: str, changes: dict) -> dict:
+        with self._lock:
+            data = self.load()
+            item = _find(data, item_id)
+            if "duration" in changes:
+                item["duration"] = clamp_duration(changes["duration"])
+            if "enabled" in changes:
+                item["enabled"] = bool(changes["enabled"])
+            if "name" in changes:
+                name = str(changes["name"]).strip()[:200]
+                if name:
+                    item["name"] = name
+            self._save(data)
+            return item
+
+    def delete_item(self, item_id: str) -> None:
+        with self._lock:
+            data = self.load()
+            item = _find(data, item_id)
+            data["items"].remove(item)
+            self._save(data)
+        (self.media_dir / item["file"]).unlink(missing_ok=True)
+
+    def reorder(self, ids: list[str]) -> None:
+        with self._lock:
+            data = self.load()
+            by_id = {i["id"]: i for i in data["items"]}
+            if sorted(ids) != sorted(by_id):
+                raise MediaError("Die Reihenfolge passt nicht zur aktuellen Liste.")
+            data["items"] = [by_id[i] for i in ids]
+            self._save(data)
+
+
+def _find(data: dict, item_id: str) -> dict:
+    for item in data["items"]:
+        if item["id"] == item_id:
+            return item
+    raise KeyError(item_id)
+
 
 def clamp_duration(value) -> int:
     try:
