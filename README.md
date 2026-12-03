@@ -13,8 +13,46 @@ eingestellt. Gesteuert wird im lokalen Netz über den Browser.
   per Ziehen), Dauer pro Element, Reihenfolge per Ziehen oder Pfeilen,
   Pausieren, Löschen, Bildschirm-Zeitplan pro Wochentag und
   „Bildschirm jetzt aus/an“.
-- [ ] **Schritt 3: Installation** – Installationsskript mit optionalem Passwort,
+- [x] **Schritt 3: Installation** – Installationsskript mit optionalem Passwort,
   lokaler Befehl zum Ändern oder Zurücksetzen des Passworts.
+
+## Installation auf dem Raspberry Pi
+
+Voraussetzung: Raspberry Pi OS **mit Desktop** (Bookworm oder neuer), im WLAN
+angemeldet, Monitor oder Fernseher per HDMI angeschlossen.
+
+```sh
+sudo apt install -y git
+git clone https://github.com/<konto>/reklametafel.git
+cd reklametafel
+sudo ./install.sh
+sudo reboot
+```
+
+Das Skript installiert alles Nötige, richtet den Webserver als Dienst ein,
+startet den Player nach dem Hochfahren automatisch im Vollbild, schaltet den
+Bildschirmschoner ab und fragt, ob die Steuerung ein Passwort bekommen soll.
+Für Updates: `git pull` und `sudo ./install.sh` erneut ausführen; Inhalte,
+Zeitplan und Passwort bleiben erhalten.
+
+Danach ist die Steuerung unter `http://<IP-des-Pi>` erreichbar. Die Adresse
+steht nach dem Start 30 Sekunden lang unten rechts auf der Tafel.
+
+## Passwort
+
+- Bei der Installation optional festlegen. Ist eins gesetzt, verlangt die
+  Steuerung eine Anmeldung (gültig 30 Tage pro Gerät).
+- Ändern, Zurücksetzen oder Entfernen geht **nur direkt auf dem Pi**:
+
+  ```sh
+  sudo reklametafel passwort              # setzen oder ändern
+  sudo reklametafel passwort --entfernen  # Schutz abschalten
+  ```
+
+  Nach einer Änderung werden alle angemeldeten Geräte abgemeldet.
+- Gespeichert wird nur ein Hash in `/var/lib/reklametafel/auth.json`
+  (nur für den Dienst lesbar). Nach 5 Fehlversuchen ist die Anmeldung von
+  dieser Adresse für 60 Sekunden gesperrt.
 
 ## Wie es funktioniert
 
@@ -43,7 +81,7 @@ Zusätzlich zeigt der Player Schwarz, solange der Bildschirm aus sein soll.
 Tipp: Falls ein Monitor nicht wieder aufwacht, im Monitormenü „Auto Power Off“
 o. Ä. abschalten und den HDMI-Eingang fest einstellen.
 
-## Zum Ausprobieren (bis das Installationsskript fertig ist)
+## Entwicklung (ohne Installation)
 
 ```sh
 sudo apt install poppler-utils chromium

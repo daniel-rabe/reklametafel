@@ -99,8 +99,13 @@
 </head>
 <body>
 <header>
-  <h1>Reklametafel</h1>
-  <div class="muted">Inhalte und Bildschirmzeiten verwalten</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div>
+      <h1>Reklametafel</h1>
+      <div class="muted">Inhalte und Bildschirmzeiten verwalten</div>
+    </div>
+    <button id="logout" hidden>Abmelden</button>
+  </div>
 </header>
 <main>
   <section>
@@ -424,6 +429,11 @@
       toast("Zeitplan gespeichert");
     } catch (e) { toast(e.message, true); }
   };
+
+  // ---------- Anmeldung ----------
+
+  api("GET", "/api/session").then((s) => { $("logout").hidden = !s.password; }).catch(() => {});
+  $("logout").onclick = async () => { await fetch("/logout", { method: "POST" }); location.href = "/login"; };
 
   // ---------- Start ----------
 

@@ -6,7 +6,11 @@ import os
 import tempfile
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, request, send_from_directory
+from datetime import timedelta
+
+from flask import Flask, abort, jsonify, redirect, request, send_from_directory, session
+
+from .auth import Auth
 
 from .netinfo import local_ip
 from .screen import ScheduleError, ScreenControl
@@ -22,6 +26,63 @@ def create_app(storage: Storage | None = None) -> Flask:
     screen = ScreenControl(store.base)
     app.config["STORAGE"] = store
     app.config["SCREEN"] = screen
+    auth = Auth(store.base)
+    app.config["AUTH"] = auth
+    app.secret_key = auth.secret_key()
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict",
+        PERMANENT_SESSION_LIFETIME=timedelta(days=30),
+    )
+
+    # Ohne Anmeldung erreichbar: Anmeldeseite und ihre Dateien.
+    public = {"/login"}
+    # Der Player läuft auf dem Pi selbst und fragt über localhost an.
+    loopback = {"127.0.0.1", "::1"}
+
+    def logged_in() -> bool:
+        return session.get("pw") == auth.fingerprint()
+
+    @app.before_request
+    def require_login():
+        if not auth.enabled() or request.path in public:
+            return None
+        if request.remote_addr in loopback or logged_in():
+            return None
+        if request.path.startswith("/api/") or request.path.startswith("/media/"):
+            return jsonify({"error": "Anmeldung nötig."}), 401
+        return redirect("/login")
+
+    @app.get("/login")
+    def login_page():
+        if not auth.enabled():
+            return redirect("/")
+        return send_from_directory(app.static_folder, "login.html")
+
+    @app.post("/login")
+    def login():
+        addr = request.remote_addr or "?"
+        wait = auth.locked_for(addr)
+        if wait:
+            return jsonify({"error": f"Zu viele Fehlversuche. Bitte {wait} Sekunden warten."}), 429
+        password = (request.get_json(silent=True) or {}).get("password", "")
+        ok = auth.check(password)
+        auth.record(addr, ok)
+        if not ok:
+            return jsonify({"error": "Falsches Passwort."}), 401
+        session.clear()
+        session.permanent = True
+        session["pw"] = auth.fingerprint()
+        return "", 204
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return "", 204
+
+    @app.get("/api/session")
+    def session_info():
+        return jsonify({"password": auth.enabled()})
 
     def error(msg: str, code: int = 400):
         return jsonify({"error": msg}), code
